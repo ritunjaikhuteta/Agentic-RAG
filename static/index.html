@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Agentic RAG — Self-Correcting AI</title>
+  <meta name="description" content="A live visualization of an Agentic RAG pipeline powered by LangGraph and Groq. Watch the AI retrieve, grade, and self-correct its answers in real time." />
+  <link rel="stylesheet" href="/style.css" />
+  <!-- marked.js for markdown rendering -->
+  <script src="https://cdn.jsdelivr.net/npm/marked@12/marked.min.js"></script>
+</head>
+<body>
+
+<div id="app">
+
+  <!-- ═══════════════════════════════════════════════════
+       HEADER
+  ════════════════════════════════════════════════════ -->
+  <header class="header">
+    <div class="logo">
+      <div class="logo-icon">🧠</div>
+      <div class="logo-text">
+        <h1>Agentic RAG</h1>
+        <p>Self-Correcting Retrieval · LangGraph + Groq</p>
+      </div>
+    </div>
+    <div class="header-badge">
+      <span class="dot"></span>
+      Live Pipeline Visualization
+    </div>
+  </header>
+
+  <!-- ═══════════════════════════════════════════════════
+       API KEY (optional override)
+  ════════════════════════════════════════════════════ -->
+  <section class="api-key-section">
+    <div class="input-wrap">
+      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 24 24">
+        <path d="M7 17a5.007 5.007 0 0 1-4.898-4H2a1 1 0 0 1 0-2h.102A5.001 5.001 0 0 1 12 9.81V9h1a1 1 0 0 1 .707.293l.707.707H16v-1a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1v-1h-1.586l-.707.707A1 1 0 0 1 13 13h-1v.19A5.008 5.008 0 0 1 7 17Zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z"/>
+      </svg>
+      <input
+        id="apiKeyInput"
+        type="password"
+        placeholder="gsk_... (optional — uses GROQ_API_KEY env var if blank)"
+        autocomplete="off"
+        spellcheck="false"
+      />
+    </div>
+    <span id="keyStatus" class="key-status">Using env var</span>
+  </section>
+
+  <!-- ═══════════════════════════════════════════════════
+       QUERY INPUT
+  ════════════════════════════════════════════════════ -->
+  <section class="query-section">
+    <div class="query-box">
+      <textarea
+        id="questionInput"
+        rows="1"
+        placeholder="Ask anything about Nimbus Cloud — rate limits, pricing, auth, SLAs, webhooks…"
+        autocomplete="off"
+        spellcheck="false"
+      ></textarea>
+
+      <button id="sendBtn" class="send-btn" title="Send (Enter)">
+        <!-- send icon -->
+        <svg id="sendIcon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="22" y1="2" x2="11" y2="13"></line>
+          <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+        </svg>
+        <!-- loading spinner -->
+        <svg id="loadingIcon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:none">
+          <path d="M21 12a9 9 0 1 1-6.219-8.56"/>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Example chips -->
+    <div class="example-queries">
+      <span class="example-chip" data-query="What's the rate limit for calling the Nimbus API on the free plan?">Free tier rate limits</span>
+      <span class="example-chip" data-query="How does OAuth2 authentication work with Nimbus Cloud?">OAuth2 auth flow</span>
+      <span class="example-chip" data-query="What is the Enterprise SLA uptime guarantee?">Enterprise SLA</span>
+      <span class="example-chip" data-query="How do Nimbus Cloud webhooks handle failed deliveries?">Webhook retries</span>
+      <span class="example-chip" data-query="What is the current weather forecast for Paris tomorrow?">🌐 Force web search</span>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════════════
+       MAIN CONTENT GRID
+  ════════════════════════════════════════════════════ -->
+  <div class="content-grid">
+
+    <!-- ── LEFT: Pipeline + Stats ── -->
+    <div class="pipeline-column">
+
+      <!-- Pipeline Diagram -->
+      <div class="card">
+        <div class="card-title">⚡ Live Pipeline</div>
+        <div class="pipeline-nodes">
+
+          <div class="pipeline-node" id="node-transform_query">
+            <div class="node-icon">🔄</div>
+            <div class="node-info">
+              <div class="node-label">Transform Query</div>
+              <div class="node-desc">Rewrite for retrieval</div>
+            </div>
+            <div class="node-status"></div>
+          </div>
+
+          <div class="node-connector"></div>
+
+          <div class="pipeline-node" id="node-retrieve">
+            <div class="node-icon">📚</div>
+            <div class="node-info">
+              <div class="node-label">Retrieve</div>
+              <div class="node-desc">Vector store lookup</div>
+            </div>
+            <div class="node-status"></div>
+          </div>
+
+          <div class="node-connector"></div>
+
+          <div class="pipeline-node" id="node-grade_documents">
+            <div class="node-icon">🎯</div>
+            <div class="node-info">
+              <div class="node-label">Grade Documents</div>
+              <div class="node-desc">LLM relevance filter</div>
+            </div>
+            <div class="node-status"></div>
+          </div>
+
+          <div class="node-connector"></div>
+
+          <div class="pipeline-node" id="node-web_search">
+            <div class="node-icon">🌐</div>
+            <div class="node-info">
+              <div class="node-label">Web Search</div>
+              <div class="node-desc">Fallback retrieval</div>
+            </div>
+            <div class="node-status"></div>
+          </div>
+
+          <div class="node-connector"></div>
+
+          <div class="pipeline-node" id="node-generate">
+            <div class="node-icon">✍️</div>
+            <div class="node-info">
+              <div class="node-label">Generate</div>
+              <div class="node-desc">Grounded synthesis</div>
+            </div>
+            <div class="node-status"></div>
+          </div>
+
+          <div class="node-connector"></div>
+
+          <div class="pipeline-node" id="node-finalize_best_effort">
+            <div class="node-icon">⚠️</div>
+            <div class="node-info">
+              <div class="node-label">Finalize (Best Effort)</div>
+              <div class="node-desc">Retry limit reached</div>
+            </div>
+            <div class="node-status"></div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Stats Card -->
+      <div class="card">
+        <div class="card-title">📊 Run Statistics</div>
+        <div class="stats-grid">
+          <div class="stat-item">
+            <div class="stat-value" id="statRewrites">—</div>
+            <div class="stat-label">Rewrites</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-value" id="statGens">—</div>
+            <div class="stat-label">Generations</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-value" id="statWebSearch" style="font-size:1rem;padding-top:6px;">—</div>
+            <div class="stat-label">Web Search</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ── RIGHT: Steps Feed + Answer ── -->
+    <div class="right-column">
+
+      <!-- Steps Feed -->
+      <div class="card">
+        <div class="card-title">🔎 Execution Trace</div>
+        <div class="steps-feed" id="stepsFeed">
+          <div class="empty-state">
+            <div class="emoji">🔍</div>
+            <p>Ask a question to see the pipeline in action</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Answer Card -->
+      <div class="card answer-card" id="answerCard">
+        <div class="answer-header">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <div class="card-title" style="margin-bottom:0">💬 Final Answer</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <span class="answer-badge verified" id="answerBadge">✓ Verified</span>
+            <span class="answer-badge web-sourced" id="webBadge" style="display:none">🌐 Web-sourced</span>
+            <button class="copy-btn" id="copyBtn">📋 Copy</button>
+          </div>
+        </div>
+        <div class="answer-body" id="answerBody"></div>
+      </div>
+
+    </div>
+
+  </div>
+</div>
+
+<script src="/app.js"></script>
+</body>
+</html>

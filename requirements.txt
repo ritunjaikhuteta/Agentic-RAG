@@ -1,0 +1,8 @@
+fastapi
+uvicorn[standard]
+python-dotenv
+langchain-groq
+langgraph
+langchain-core
+pydantic
+typing-extensions
